@@ -1,0 +1,47 @@
+{
+  "title": "support_spaces",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "owner_hash": {
+      "type": "string",
+      "unique": true
+    },
+    "scenario": {
+      "type": "string",
+      "format": "text"
+    },
+    "faq": {
+      "type": "string",
+      "format": "text"
+    },
+    "settings_json": {
+      "type": "string",
+      "format": "text"
+    },
+    "revision": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    }
+  },
+  "required": [
+    "id",
+    "owner_hash",
+    "scenario",
+    "faq",
+    "settings_json",
+    "revision"
+  ],
+  "create_only": false
+}
