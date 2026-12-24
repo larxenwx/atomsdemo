@@ -21,7 +21,8 @@ from services.agent_space import workspace, match, public_state, turn_query, cha
 from services.studio_crypto import DataUnavailable, KeyUnavailable, save_state, save_draft, read_turn, seal, unseal
 from services.studio_plan import entitlement
 from services.studio_archive import archive
-from services.support_ai import SPEC
+from services.studio_library import remember, library, activate
+from services.support_ai import SPEC, BOUNDARY, outside_scope
 
 
 class StudioRoute(APIRoute):
@@ -98,9 +99,33 @@ async def history(user=Depends(get_current_user),db:AsyncSession=Depends(get_db)
         raise Refusal('ARCHIVE_UNAVAILABLE','旧密钥不匹配或记录不完整，原记录未修改') from exc
 
 
-@router.post('/load')
-async def load(user=Depends(get_current_user),db:AsyncSession=Depends(get_db)):
-    account,space,state,scope=await workspace(db,user.id,True)
+class OpenApp(Scoped):
+    app_id: UUID
+
+
+@router.post('/apps')
+async def apps(data:Scoped,user=Depends(get_current_user),db:AsyncSession=Depends(get_db)):
+    _,space,state,scope=await workspace(db,user.id)
+    match(scope,data)
+    items=await library(db,space,state,scope)
+    await db.commit()
+    return {'items':items}
+
+
+@router.post('/open')
+async def open_app(data:OpenApp,user=Depends(get_current_user),db:AsyncSession=Depends(get_db)):
+    _,space,state,scope=await workspace(db,user.id)
+    match(scope,data)
+    target=Scope.current(user.id,str(data.app_id))
+    preview=await activate(db,space,state,scope,target)
+    if preview is not None:
+        turns=await visible_turns(db,target)
+        await db.commit()
+        return dict(readonly=True,config=preview,turns=turns)
+    return await load(user,db)
+
+
+async def visible_turns(db,scope):
     rows=(await db.scalars(turn_query(scope).order_by(Turn.id))).all()
     turns=[read_turn(row) for row in rows]
     for turn in turns:
@@ -109,6 +134,13 @@ async def load(user=Depends(get_current_user),db:AsyncSession=Depends(get_db)):
                 inspect_text(turn['answer'])
             except Refusal:
                 turn['answer']=LABEL+' · 此条历史回复已被安全策略隐藏'
+    return turns
+
+
+@router.post('/load')
+async def load(user=Depends(get_current_user),db:AsyncSession=Depends(get_db)):
+    account,space,state,scope=await workspace(db,user.id,True)
+    turns=await visible_turns(db,scope)
     result=dict(**public_state(state,scope),turns=turns,access=entitlement(account),
                 scenario=unseal(space.scenario,space.owner_hash+':scenario'),
                 faq=unseal(space.faq,space.owner_hash+':faq'),report=await report(db,scope),
@@ -129,6 +161,8 @@ async def draft(data:Draft,user=Depends(get_current_user),db:AsyncSession=Depend
     if state.get('_job'):
         raise Refusal('WORKSPACE_BUSY','任务处理中，请稍后保存')
     inspect_text(data.scenario+'\n'+data.faq)
+    if state.get('generated') and 'active_scenario' not in state:
+        await remember(db,space,state,scope)
     save_draft(space,data.scenario,data.faq)
     await db.commit()
     return {'saved':True}
@@ -191,7 +225,11 @@ async def execute(db,uid,data,kind):
         if not data.scenario.strip() or (data.tuning and (not state.get('generated') or not data.instruction.strip())):
             raise Refusal('EMPTY','请填写场景及必要的调优要求')
         inspect_text('\n'.join([data.scenario,data.faq,data.instruction]))
+    if not chat and (outside_scope(data.scenario) or (data.tuning and outside_scope(data.instruction))):
+        raise Refusal('UNSUPPORTED_SCOPE',BOUNDARY)
     scope=job_scope(job) if job else (Scope.current(uid,str(uuid4())) if kind=='generate' else current)
+    if kind=='generate':
+        await remember(db,space,state,current)
     job,stats=reserve_job(db,account,space,state,scope,ref,kind,fingerprint,job)
     state['_last_ref']=ref
     ticket,trace=job.ticket,job.trace_ref
@@ -246,8 +284,9 @@ async def execute(db,uid,data,kind):
             state['metrics']=dict(seconds=stats['latency_ms']/1000,tokens=stats['tokens_in']+stats['tokens_out'],error=error)
             if output:
                 space.revision=scope.app
-                state.update(config=output,generated=True,active_faq=data.faq,scope=scope.public(),
+                state.update(config=output,generated=True,active_scenario=data.scenario,active_faq=data.faq,scope=scope.public(),
                              trace_id=trace,review='待复核')
+                await remember(db,space,state,scope)
             response=public_state(state,scope if output else current)
         save_state(space,state)
         locked.stats=json.dumps(stats)
@@ -262,7 +301,10 @@ async def execute(db,uid,data,kind):
 
     grant=Grant(scope,trace,'chat' if chat else 'generate',stats['book']=='vip')
     try:
-        output=await asyncio.wait_for(invoke(db,grant,messages,stats,phase),75)
+        if chat and outside_scope(data.question):
+            output='我只能回答当前业务的咨询问题，不能开发应用、编写代码或代办业务。'
+        else:
+            output=await asyncio.wait_for(invoke(db,grant,messages,stats,phase),75)
         event(scope,trace,'output_review')
         return await finalize(output)
     except asyncio.CancelledError:

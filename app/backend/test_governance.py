@@ -97,6 +97,54 @@ class LocalWorkflow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(old.scenario,'studio:v1:old')
         self.assertNotEqual(old.owner_hash,workspace_owner(account))
 
+    async def test_application_library(self):
+        await membership.simulate(membership.Simulation(uid=uuid4()),self.user,self.db)
+        def fields(item):
+            return dict(scope=item['scope'],revision=item['revision'])
+        with patch.object(studio,'invoke',AsyncMock(side_effect=[dict(CONFIG,label='AI 生成'),'答复一',dict(CONFIG,title='第二个客服',label='AI 生成')])):
+            first=await studio.generate(self.data,self.user,self.db)
+            msg=studio.Chat(**fields(first),uid=uuid4(),question='问题一')
+            await studio.chat(msg,self.user,self.db)
+            await studio.draft(studio.Draft(**fields(first),scenario='第二个客服',faq='资料二'),self.user,self.db)
+            second=await studio.generate(studio.Generate(**fields(first),uid=uuid4(),scenario='第二个客服',faq='资料二'),self.user,self.db)
+        listing=await studio.apps(studio.Scoped(**fields(second)),self.user,self.db)
+        self.assertEqual([x['title'] for x in listing['items']],['第二个客服',CONFIG['title']])
+        restored=await studio.open_app(studio.OpenApp(**fields(second),app_id=first['revision']),self.user,self.db)
+        self.assertEqual(restored['scenario'],self.data.scenario)
+        self.assertEqual(restored['faq'],self.data.faq)
+        self.assertEqual(restored['turns'][0]['question'],'问题一')
+        current=await studio.load(self.user,self.db)
+        self.assertEqual(current['revision'],first['revision'])
+        back=await studio.open_app(studio.OpenApp(**fields(current),app_id=second['revision']),self.user,self.db)
+        self.assertEqual(back['turns'],[])
+        other=Obj(id=str(uuid4()))
+        blank=await studio.load(other,self.db)
+        with self.assertRaises(Refusal):
+            await studio.open_app(studio.OpenApp(**fields(blank),app_id=first['revision']),other,self.db)
+        await self.db.rollback()
+        from sqlalchemy import delete
+        await self.db.execute(delete(SupportSpaces).where(SupportSpaces.revision==first['revision']))
+        await self.db.commit()
+        old=await studio.open_app(studio.OpenApp(**fields(back),app_id=first['revision']),self.user,self.db)
+        self.assertTrue(old['readonly'])
+        self.assertEqual(old['turns'][0]['question'],'问题一')
+        self.assertEqual((await studio.load(self.user,self.db))['revision'],second['revision'])
+
+    async def test_out_of_scope(self):
+        from services.support_ai import validate, outside_scope
+        self.assertFalse(outside_scope('给2048游戏制作客服，回答充值问题'))
+        with self.assertRaises(Refusal):
+            validate('{"unsupported":true}')
+        with patch.object(studio,'invoke',new=AsyncMock()) as model:
+            for text in ['给用用react做一个2048小游戏','帮我搭建一个购物网站','用 React 开发一个计算器']:
+                with self.assertRaises(Refusal) as caught:
+                    await studio.generate(self.data.model_copy(update={'scenario':text}),self.user,self.db)
+                self.assertEqual(caught.exception.code,'UNSUPPORTED_SCOPE')
+                await self.db.rollback()
+            model.assert_not_awaited()
+            self.assertIsNone(await self.db.scalar(select(AgentEntries)))
+            self.assertEqual((await studio.load(self.user,self.db))['access']['remaining'],1)
+
     async def test_current_history_after_restart(self):
         account = await membership.account_for(self.db, self.user.id)
         from services.studio_account import workspace_owner
