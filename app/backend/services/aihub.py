@@ -90,6 +90,7 @@ class AIHubService:
             from openai import AsyncOpenAI
 
             self.client = AsyncOpenAI(
+                max_retries=0,
                 api_key=settings.app_ai_key,
                 base_url=settings.app_ai_base_url.rstrip("/"),
             )
@@ -161,7 +162,7 @@ class AIHubService:
             )
 
         except Exception as e:
-            logger.error(f"gentxt error: {e}")
+            logger.warning('模型调用未完成：%s', type(e).__name__)
             raise
 
     async def gentxt_stream(self, request: GenTxtRequest) -> AsyncGenerator[str, None]:

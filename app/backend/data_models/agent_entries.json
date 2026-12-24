@@ -1,0 +1,65 @@
+{
+  "title": "agent_entries",
+  "type": "object",
+  "create_only": true,
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "entry_key": {
+      "type": "string",
+      "unique": true
+    },
+    "app_ref": {
+      "type": "string"
+    },
+    "session_ref": {
+      "type": "string"
+    },
+    "request_ref": {
+      "type": "string"
+    },
+    "trace_ref": {
+      "type": "string"
+    },
+    "book": {
+      "type": "string"
+    },
+    "event": {
+      "type": "string"
+    },
+    "units": {
+      "type": "integer"
+    },
+    "day": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string",
+      "description": "System-managed owner user ID"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    }
+  },
+  "required": [
+    "id",
+    "entry_key",
+    "app_ref",
+    "session_ref",
+    "request_ref",
+    "trace_ref",
+    "book",
+    "event",
+    "units",
+    "day",
+    "user_id"
+  ]
+}

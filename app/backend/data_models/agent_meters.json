@@ -1,0 +1,32 @@
+{
+  "title": "agent_meters",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "bucket_key": {
+      "type": "string",
+      "unique": true
+    },
+    "units": {
+      "type": "integer"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    }
+  },
+  "required": [
+    "id",
+    "bucket_key",
+    "units"
+  ],
+  "create_only": false
+}

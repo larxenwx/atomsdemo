@@ -1,0 +1,46 @@
+{
+  "title": "studio_accounts",
+  "type": "object",
+  "create_only": true,
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "identity_hash": {
+      "type": "string",
+      "unique": true
+    },
+    "space_hash": {
+      "type": "string",
+      "unique": true
+    },
+    "expires_at": {
+      "type": "integer"
+    },
+    "used_day": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string",
+      "description": "System-managed owner user ID"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    }
+  },
+  "required": [
+    "id",
+    "identity_hash",
+    "space_hash",
+    "expires_at",
+    "used_day",
+    "user_id"
+  ]
+}

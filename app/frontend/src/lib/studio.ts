@@ -1,17 +1,21 @@
-import { createClient } from '@metagptx/web-sdk';
-
-const client = createClient();
-export type Config = {title:string; welcome:string; color:string; questions:string[]};
-export type Turn = {uid:string; question:string; answer:string};
-export type Metrics = {seconds:number; tokens:number; error:string};
-export type Studio = {config:Config; generated?:boolean; metrics:Metrics|null; revision:string; turns:Turn[]; faq:string; scenario:string};
+import {client} from './api';
+export type Access={member:boolean; expires:number; day:string; remaining:number};
+export type Scope={tenant_id:string;app_id:string;session_id:string};
+export type Config={title:string;welcome:string;color:string;questions:string[];label:string};
+export type Turn={uid:string;question:string;answer:string};
+export type Metrics={seconds:number;tokens:number;error:string};
+export type Task={task_id:string;trace_id:string;phase:string;scope:Scope;stats:{code:string;error:string;depth:number;wait_ms:number;model_ms:number;tokens_in:number;tokens_out:number;cost:number;retries:number;tier?:string;estimated?:boolean;truncated?:boolean;latency_ms?:number}};
+export type Report={session_cost:number;average:number;count:number;failed:number;uncertain:number;short:boolean;retries:number[]};
+export type Studio={config:Config;generated?:boolean;metrics:Metrics|null;revision:string;scope:Scope;turns:Turn[];faq:string;scenario:string;trace_id:string;review?:string;task?:Task;active?:string;report?:Report;access?:Access};
 export const example='帮我做一个资产管理智能客服，能回答资产登记流程、折旧计算规则和盘点差异处理的问题';
-export const initial:Studio={revision:'',scenario:'',faq:'',metrics:null,turns:[],config:{title:'资产管理智能客服',welcome:'您好！我是资产管理智能客服，很高兴为您服务。\n您可以咨询资产登记、折旧计算和盘点差异处理等问题。',questions:['如何进行资产登记？','资产折旧是如何计算的？','盘点出现差异该怎么处理？'],color:'#5146e5'}};
-
-export async function api<T>(action:string, fields:object={}) {
-  let key=localStorage.getItem('support-space');
-  if(!key){key=crypto.randomUUID();localStorage.setItem('support-space',key)}
-  const response=await client.apiCall.invoke({url:`/api/v1/studio/${action}`,method:'POST',data:{key,...fields},options:{timeout:action==='load'||action==='draft'?15000:600_000}});
-  if(!response.data) throw new Error();
+export const initial:Studio={revision:'',scope:{tenant_id:'',app_id:'',session_id:''},trace_id:'',scenario:'',faq:'',metrics:null,turns:[],config:{title:'',welcome:'',questions:[],color:'#5146e5',label:''}};
+export class StudioProblem extends Error{}
+export function explain(error:unknown,fallback:string){return error instanceof StudioProblem?error.message:fallback}
+export async function api<T>(action:string,fields:object={}){
+  const route=['simulate','status'].includes(action)?'membership':'studio';
+  const response=await client.apiCall.invoke({url:`/api/v1/${route}/${action}`,method:'POST',data:{...fields},options:{timeout:['generate','chat'].includes(action)?600_000:15000}});
+  const payload=response.data as {problem?:string;code?:string};
+  if(!payload)throw new Error();
+  if(payload.problem)throw new StudioProblem(`${payload.problem}${payload.code?' · '+payload.code:''}`);
   return response.data as T;
 }

@@ -1,0 +1,75 @@
+{
+  "title": "agent_jobs",
+  "type": "object",
+  "create_only": true,
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "job_key": {
+      "type": "string",
+      "unique": true
+    },
+    "app_ref": {
+      "type": "string"
+    },
+    "session_ref": {
+      "type": "string"
+    },
+    "trace_ref": {
+      "type": "string"
+    },
+    "request_ref": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "phase": {
+      "type": "string"
+    },
+    "fingerprint": {
+      "type": "string"
+    },
+    "ticket": {
+      "type": "string"
+    },
+    "payload": {
+      "type": "string",
+      "format": "text"
+    },
+    "stats": {
+      "type": "string",
+      "format": "text"
+    },
+    "user_id": {
+      "type": "string",
+      "description": "System-managed owner user ID"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    }
+  },
+  "required": [
+    "id",
+    "job_key",
+    "app_ref",
+    "session_ref",
+    "trace_ref",
+    "request_ref",
+    "kind",
+    "phase",
+    "fingerprint",
+    "ticket",
+    "payload",
+    "stats",
+    "user_id"
+  ]
+}

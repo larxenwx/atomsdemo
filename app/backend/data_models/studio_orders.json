@@ -1,0 +1,45 @@
+{
+  "title": "studio_orders",
+  "type": "object",
+  "create_only": true,
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "order_ref": {
+      "type": "string",
+      "unique": true
+    },
+    "checkout_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "amount_fen": {
+      "type": "integer"
+    },
+    "user_id": {
+      "type": "string",
+      "description": "System-managed owner user ID"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    }
+  },
+  "required": [
+    "id",
+    "order_ref",
+    "checkout_id",
+    "status",
+    "amount_fen",
+    "user_id"
+  ]
+}
