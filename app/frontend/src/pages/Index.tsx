@@ -4,7 +4,7 @@ import {useAuth} from '@/contexts/AuthContext';
 import Preview from '@/components/Preview';
 import {api,explain,example,initial,type Studio,type Turn} from '@/lib/studio';
 import type {Access,Task} from '@/lib/studio';
-import Archive from '@/components/Archive';
+
 import TracePanel from '@/components/TracePanel';
 import './governance.css';
 import './studio.css';
@@ -212,7 +212,7 @@ function Workspace({loading}:{loading:boolean}){
             {notice&&<p role="status">{notice}</p>}
           </section>
           {state.active&&<p role="status">正在恢复任务，完成后自动更新…</p>}
-          {user&&<><TracePanel task={live||state.task} report={state.report}/><Archive/></>}
+          {user&&<TracePanel task={live||state.task} report={state.report}/>}
         </div>
       </section>
       <section className="panel preview"><h2><strong>2</strong>应用预览{showChat&&<span className="tag">{state.review==='已退回'?'已暂停对话':metrics?.error?'上次生成的应用':'可直接对话'}</span>}</h2>

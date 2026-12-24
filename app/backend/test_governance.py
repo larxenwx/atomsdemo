@@ -97,6 +97,45 @@ class LocalWorkflow(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(old.scenario,'studio:v1:old')
         self.assertNotEqual(old.owner_hash,workspace_owner(account))
 
+    async def test_current_history_after_restart(self):
+        account = await membership.account_for(self.db, self.user.id)
+        from services.studio_account import workspace_owner
+        owner = workspace_owner(account)
+        self.addCleanup(studio_crypto._derive.cache_clear)
+        with patch.dict(os.environ, SUPPORT_WORKSPACE_V2_KEY='测试口令-' + uuid4().hex):
+            studio_crypto.cipher.cache_clear()
+            # 使用全新账号，确保首次创建和重载都使用测试口令。
+            user = Obj(id=str(uuid4()))
+            base = await studio.load(user, self.db)
+            data = studio.Generate(scope=base['scope'], revision=base['revision'], uid=uuid4(),
+                                   scenario='资产管理客服', faq='登记时填写编号')
+            model = AsyncMock(side_effect=[dict(CONFIG, label='AI 生成'), '填写编号', '由管理员提交'])
+            with patch.object(studio, 'invoke', model):
+                result = await studio.generate(data, user, self.db)
+                expected = []
+                for question in ['需要什么资料？', '谁来提交？']:
+                    msg = studio.Chat(scope=result['scope'], revision=result['revision'], uid=uuid4(), question=question)
+                    reply = await studio.chat(msg, user, self.db)
+                    expected.append(dict(uid=str(msg.uid), question=question, answer=reply['answer']))
+            space = await self.db.scalar(select(SupportSpaces).where(SupportSpaces.revision == result['revision']))
+            self.assertNotEqual(space.owner_hash, owner)
+            rows = (await self.db.scalars(select(SupportTurns))).all()
+            self.assertEqual(len(rows), 2)
+            fields = [space.scenario, space.faq, space.settings_json] + [v for row in rows for v in (row.question, row.answer)]
+            self.assertTrue(all(v.startswith(studio_crypto.PASSWORD) for v in fields))
+            await self.db.close()
+            studio_crypto.cipher.cache_clear()
+            studio_crypto._derive.cache_clear()
+            with patch.object(studio_crypto, '_WRITE_SALT', os.urandom(16)):
+                async with async_sessionmaker(self.db.bind, expire_on_commit=False)() as fresh:
+                    loaded = await studio.load(user, fresh)
+                    self.assertEqual(loaded['scenario'], data.scenario)
+                    self.assertEqual(loaded['faq'], data.faq)
+                    self.assertEqual(loaded['config'], result['config'])
+                    self.assertEqual(loaded['turns'], expected)
+                    self.assertEqual(len(expected), 2)
+                    self.assertTrue(all(turn['answer'] for turn in expected))
+
     async def test_success_replay_and_review(self):
         with patch.object(studio,'invoke',new=AsyncMock(return_value=dict(CONFIG,label='AI 生成'))) as model:
             result=await studio.generate(self.data,self.user,self.db)

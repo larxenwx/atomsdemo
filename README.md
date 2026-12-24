@@ -13,4 +13,4 @@
 **技术栈**：React · FastAPI · PostgreSQL · Atoms Cloud  
 **验证**：17 项后端测试通过，前端构建通过；未做生产压测。
 
-[GitHub](https://github.com/larxenwx/atomsdemo) · [架构与本地运行](./ENGINEERING.md) · [验收清单](./ACCEPTANCE.md) · 公开演示暂未发布
+[在线体验](https://1w2ulxv.pub.atoms.world?share_id=share_4083e43a-ea5d-427f-8ea0-2fa705ae454c) · [GitHub](https://github.com/larxenwx/atomsdemo) · [架构与本地运行](./ENGINEERING.md) · [验收清单](./ACCEPTANCE.md)

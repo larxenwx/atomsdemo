@@ -3,7 +3,7 @@
 **一句话定位：** 用一句中文业务需求和可选 FAQ，生成一套可以立即预览、试聊并在下次登录时继续使用的客服应用配置。
 
 - GitHub：[larxenwx/atomsdemo](https://github.com/larxenwx/atomsdemo)
-- 公开预览：**暂未发布**，目前没有可对外分享的地址。可使用下方本地运行方式演示。
+- [在线体验](https://1w2ulxv.pub.atoms.world?share_id=share_4083e43a-ea5d-427f-8ea0-2fa705ae454c)：登录后可生成客服应用并试聊。
 - [逐项验收清单与证据](./ACCEPTANCE.md) · 本轮 17 项后端测试通过，前端类型检查、Lint 和构建通过。实际在线模型与生产容量不在该结论内。
 
 ## 1. 三分钟看完核心链路
